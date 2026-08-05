@@ -117,6 +117,31 @@ export async function getActivities(companyId: number) {
   return (data || []) as Activity[];
 }
 
+// Una sola consulta para el historial de N empresas, no N consultas.
+// Con 40 empresas en pantalla, esto es la diferencia entre 1 petición y 40
+// cada vez que se refresca la página — y la página se refresca en cada
+// clic de "Registrar" / "Estado" / veredicto.
+export async function getActivitiesForCompanies(
+  companyIds: number[]
+): Promise<Map<number, Activity[]>> {
+  const map = new Map<number, Activity[]>();
+  if (companyIds.length === 0) return map;
+
+  const supabase = supabaseAdmin();
+  const { data } = await supabase
+    .from("activities")
+    .select("*")
+    .in("company_id", companyIds)
+    .order("created_at", { ascending: false });
+
+  for (const activity of (data || []) as Activity[]) {
+    const list = map.get(activity.company_id) || [];
+    if (list.length < 10) list.push(activity); // ya viene ordenado desc
+    map.set(activity.company_id, list);
+  }
+  return map;
+}
+
 export async function getCompaniesByTier(
   industry: string,
   tier: string,

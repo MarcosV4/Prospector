@@ -40,7 +40,15 @@ function VerdictBadge({ verdict }: { verdict: string | null }) {
   return <span className={`badge ${v.cls}`}>{v.label}</span>;
 }
 
-function ActivityRow({ activity, onChanged }: { activity: Activity; onChanged: () => void }) {
+function ActivityRow({
+  activity,
+  onUpdated,
+  onDeleted,
+}: {
+  activity: Activity;
+  onUpdated: (id: number, note: string, channel: string) => void;
+  onDeleted: (id: number) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(activity.note || "");
   const [busy, setBusy] = useState(false);
@@ -60,7 +68,9 @@ function ActivityRow({ activity, onChanged }: { activity: Activity; onChanged: (
         throw new Error(data.error || "No se pudo guardar.");
       }
       setEditing(false);
-      onChanged();
+      // Se actualiza en el sitio, sin esperar a un refresco completo de la
+      // página — es lo que hace notarse el cambio al instante.
+      onUpdated(activity.id, note, activity.channel);
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -73,12 +83,17 @@ function ActivityRow({ activity, onChanged }: { activity: Activity; onChanged: (
     setErr("");
     try {
       const res = await fetch(`/api/activities/${activity.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("No se pudo borrar.");
-      onChanged();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "No se pudo borrar.");
+      }
+      // Idem: se retira de la lista visible ahora mismo, no cuando (y si)
+      // vuelva el servidor.
+      onDeleted(activity.id);
     } catch (e) {
       setErr((e as Error).message);
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
@@ -137,6 +152,26 @@ export default function CompanyCard({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [localActivities, setLocalActivities] = useState(activities);
+  // Guarda qué array de props vimos la última vez, para poder detectar
+  // durante el render (no en un efecto) cuando router.refresh() trae datos
+  // nuevos del servidor. Es el patrón que React recomienda para "derivar
+  // estado a partir de props que cambian" sin caer en un useEffect que
+  // dispare un render en cascada.
+  const [prevActivities, setPrevActivities] = useState(activities);
+  if (activities !== prevActivities) {
+    setPrevActivities(activities);
+    setLocalActivities(activities);
+  }
+
+  function handleActivityUpdated(id: number, note: string, channel: string) {
+    setLocalActivities((prev) => prev.map((a) => (a.id === id ? { ...a, note, channel } : a)));
+    refresh();
+  }
+
+  function handleActivityDeleted(id: number) {
+    setLocalActivities((prev) => prev.filter((a) => a.id !== id));
+    refresh();
+  }
 
   function refresh() {
     startTransition(() => router.refresh());
@@ -329,7 +364,12 @@ export default function CompanyCard({
       {localActivities.length > 0 && (
         <div className="mt-3 border-l-2 border-line pl-3 text-xs text-ink-soft space-y-0.5">
           {localActivities.slice(0, 6).map((a) => (
-            <ActivityRow key={a.id} activity={a} onChanged={refresh} />
+            <ActivityRow
+              key={a.id}
+              activity={a}
+              onUpdated={handleActivityUpdated}
+              onDeleted={handleActivityDeleted}
+            />
           ))}
         </div>
       )}

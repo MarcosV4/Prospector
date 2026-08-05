@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPipelineCounts, getWorklist, getByState, getActivities } from "@/lib/queries";
+import { getPipelineCounts, getWorklist, getByState, getActivitiesForCompanies } from "@/lib/queries";
 import CompanyCard from "@/components/CompanyCard";
 import FilterBar from "@/components/FilterBar";
 import { STATE_LABELS } from "@/lib/pipeline";
@@ -55,7 +55,7 @@ export default async function TrabajarPage({
   let body;
   if (state) {
     const { companies, total: stateTotal } = await getByState(industry, state, filters, limit);
-    const activitiesByCompany = await Promise.all(companies.map((c) => getActivities(c.id)));
+    const activityMap = await getActivitiesForCompanies(companies.map((c) => c.id));
     body = (
       <>
         <div className="text-xs uppercase tracking-wide text-ink font-semibold mt-6 mb-3">
@@ -64,8 +64,8 @@ export default async function TrabajarPage({
         {companies.length === 0 && (
           <p className="text-ink-soft text-sm py-10">Nada en este estado.</p>
         )}
-        {companies.map((c, i) => (
-          <CompanyCard key={c.id} company={c} activities={activitiesByCompany[i]} />
+        {companies.map((c) => (
+          <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
         ))}
         {stateTotal > companies.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
@@ -76,8 +76,10 @@ export default async function TrabajarPage({
     );
   } else {
     const { vencidos, sinEmpezar, sinEmpezarTotal } = await getWorklist(industry, filters, limit);
-    const actVencidos = await Promise.all(vencidos.map((c) => getActivities(c.id)));
-    const actFrescos = await Promise.all(sinEmpezar.map((c) => getActivities(c.id)));
+    const activityMap = await getActivitiesForCompanies([
+      ...vencidos.map((c) => c.id),
+      ...sinEmpezar.map((c) => c.id),
+    ]);
     body = (
       <>
         {vencidos.length > 0 && (
@@ -85,16 +87,16 @@ export default async function TrabajarPage({
             <div className="text-xs uppercase tracking-wide text-danger font-semibold mt-6 mb-3">
               Seguimientos que tocan hoy
             </div>
-            {vencidos.map((c, i) => (
-              <CompanyCard key={c.id} company={c} activities={actVencidos[i]} due />
+            {vencidos.map((c) => (
+              <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} due />
             ))}
           </>
         )}
         <div className="text-xs uppercase tracking-wide text-ink font-semibold mt-6 mb-3">
           Sin empezar — mostrando {sinEmpezar.length} de {sinEmpezarTotal}
         </div>
-        {sinEmpezar.map((c, i) => (
-          <CompanyCard key={c.id} company={c} activities={actFrescos[i]} />
+        {sinEmpezar.map((c) => (
+          <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
         ))}
         {sinEmpezarTotal > sinEmpezar.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
