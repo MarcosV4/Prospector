@@ -31,12 +31,12 @@ function LoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="w-full max-w-sm border border-neutral-300 rounded p-8 bg-white"
+      className="w-full max-w-sm border border-line rounded p-8 bg-white"
     >
       <h1 className="text-sm font-semibold tracking-wide uppercase mb-6">
         Prospector
       </h1>
-      <label className="block text-xs uppercase tracking-wide text-neutral-500 mb-2">
+      <label className="block text-xs uppercase tracking-wide text-ink-soft mb-2">
         Contraseña
       </label>
       <input
@@ -44,13 +44,13 @@ function LoginForm() {
         autoFocus
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        className="w-full border border-neutral-300 rounded px-3 py-2 mb-4"
+        className="w-full border border-line rounded px-3 py-2 mb-4"
       />
-      {error && <p className="text-sm text-red-700 mb-4">{error}</p>}
+      {error && <p className="text-sm text-danger mb-4">{error}</p>}
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-neutral-900 text-white rounded py-2 text-sm uppercase tracking-wide disabled:opacity-50"
+        className="w-full bg-ink text-white rounded py-2 text-sm uppercase tracking-wide disabled:opacity-50"
       >
         {loading ? "Entrando..." : "Entrar"}
       </button>
@@ -60,7 +60,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50">
+    <div className="min-h-screen flex items-center justify-center bg-paper">
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>

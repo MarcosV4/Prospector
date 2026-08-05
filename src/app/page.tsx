@@ -7,9 +7,9 @@ const TOOLS = [
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-50">
+    <div className="min-h-screen flex items-center justify-center bg-paper">
       <div className="w-full max-w-md">
-        <h1 className="text-sm uppercase tracking-wide text-neutral-500 mb-6 text-center">
+        <h1 className="text-sm uppercase tracking-wide text-ink-soft mb-6 text-center">
           Prospector — elige herramienta
         </h1>
         <div className="space-y-3">
@@ -17,10 +17,10 @@ export default function Home() {
             <Link
               key={t.key}
               href={`/trabajar?industry=${t.key}`}
-              className="block border border-neutral-300 rounded p-5 bg-white hover:border-neutral-900 transition-colors"
+              className="block border border-line rounded p-5 bg-white hover:border-ink transition-colors"
             >
               <div className="font-semibold">{t.label}</div>
-              <div className="text-sm text-neutral-500 mt-1">{t.desc}</div>
+              <div className="text-sm text-ink-soft mt-1">{t.desc}</div>
             </Link>
           ))}
         </div>

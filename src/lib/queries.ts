@@ -2,6 +2,30 @@ import { supabaseAdmin } from "./supabaseAdmin";
 import { COMMERCIAL_STATES } from "./pipeline";
 import type { Company, Activity } from "./types";
 
+export interface Filters {
+  search?: string;
+  minScore?: number;
+  onlyPhone?: boolean;
+  verdict?: string; // 'si' | 'no' | 'quizas' | 'sin' | undefined (todas)
+}
+
+// El tipo genérico exacto de PostgrestFilterBuilder cambia entre versiones
+// de @supabase/postgrest-js y no aporta seguridad real aquí (los .eq/.or/.gte
+// ya están tipados en el punto de uso); any acotado a esta función es más
+// mantenible que perseguir esa firma.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyFilters(query: any, f: Filters) {
+  if (f.search) {
+    // busca en nombre o ciudad, no distingue mayúsculas
+    query = query.or(`name.ilike.%${f.search}%,city.ilike.%${f.search}%`);
+  }
+  if (f.minScore !== undefined) query = query.gte("score", f.minScore);
+  if (f.onlyPhone) query = query.not("phone", "is", null);
+  if (f.verdict === "sin") query = query.is("verdict", null);
+  else if (f.verdict) query = query.eq("verdict", f.verdict);
+  return query;
+}
+
 export async function getPipelineCounts(industry: string) {
   const supabase = supabaseAdmin();
   const { data } = await supabase
@@ -20,13 +44,19 @@ export async function getPipelineCounts(industry: string) {
   }));
 }
 
+const PAGE_SIZE = 40;
+
 // Vencidos primero — son promesas ya hechas. Luego lo no trabajado, por
 // puntuación, priorizando lo que ya se marcó "sí" a mano.
-export async function getWorklist(industry: string) {
+//
+// "sinEmpezarLimit" es paginación real, no un tope oculto: se devuelve el
+// total además de la página actual para poder mostrar "mostrando X de Y"
+// en vez de un número que no cuadra con lo que se ve.
+export async function getWorklist(industry: string, filters: Filters, sinEmpezarLimit = PAGE_SIZE) {
   const supabase = supabaseAdmin();
   const today = new Date().toISOString().slice(0, 10);
 
-  const { data: vencidos } = await supabase
+  let vencidosQ = supabase
     .from("companies")
     .select("*")
     .eq("industry", industry)
@@ -34,34 +64,46 @@ export async function getWorklist(industry: string) {
     .eq("commercial_status", "seguimiento")
     .lte("next_action_at", today)
     .order("next_action_at", { ascending: true })
-    .limit(60);
+    .limit(100);
+  vencidosQ = applyFilters(vencidosQ, filters);
+  const { data: vencidos } = await vencidosQ;
 
-  const { data: sinEmpezar } = await supabase
+  let sinEmpezarQ = supabase
     .from("companies")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("industry", industry)
     .in("tier", ["high", "medium", "review", "low"])
     .eq("commercial_status", "pendiente")
     .or("verdict.is.null,verdict.neq.no")
     .order("score", { ascending: false })
-    .limit(30);
+    .range(0, sinEmpezarLimit - 1);
+  sinEmpezarQ = applyFilters(sinEmpezarQ, filters);
+  const { data: sinEmpezar, count: sinEmpezarTotal } = await sinEmpezarQ;
 
   return {
     vencidos: (vencidos || []) as Company[],
     sinEmpezar: (sinEmpezar || []) as Company[],
+    sinEmpezarTotal: sinEmpezarTotal ?? 0,
   };
 }
 
-export async function getByState(industry: string, state: string) {
+export async function getByState(
+  industry: string,
+  state: string,
+  filters: Filters,
+  limit = PAGE_SIZE
+) {
   const supabase = supabaseAdmin();
-  const { data } = await supabase
+  let query = supabase
     .from("companies")
-    .select("*")
+    .select("*", { count: "exact" })
     .eq("industry", industry)
     .eq("commercial_status", state)
     .order("score", { ascending: false })
-    .limit(150);
-  return (data || []) as Company[];
+    .range(0, limit - 1);
+  query = applyFilters(query, filters);
+  const { data, count } = await query;
+  return { companies: (data || []) as Company[], total: count ?? 0 };
 }
 
 export async function getActivities(companyId: number) {
@@ -73,4 +115,23 @@ export async function getActivities(companyId: number) {
     .order("created_at", { ascending: false })
     .limit(10);
   return (data || []) as Activity[];
+}
+
+export async function getCompaniesByTier(
+  industry: string,
+  tier: string,
+  filters: Filters,
+  limit = PAGE_SIZE
+) {
+  const supabase = supabaseAdmin();
+  let query = supabase
+    .from("companies")
+    .select("*", { count: "exact" })
+    .eq("industry", industry)
+    .order("score", { ascending: false })
+    .range(0, limit - 1);
+  if (tier !== "all") query = query.eq("tier", tier);
+  query = applyFilters(query, filters);
+  const { data, count } = await query;
+  return { companies: (data || []) as Company[], total: count ?? 0 };
 }

@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import type { Company } from "@/lib/types";
+import { getCompaniesByTier } from "@/lib/queries";
+import FilterBar from "@/components/FilterBar";
 
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 const TIERS = [
   ["high", "Alta"],
@@ -13,46 +15,63 @@ const TIERS = [
   ["all", "Todas"],
 ] as const;
 
-async function getCompanies(industry: string, tier: string) {
-  const supabase = supabaseAdmin();
-  let query = supabase
-    .from("companies")
-    .select("*")
-    .eq("industry", industry)
-    .order("score", { ascending: false })
-    .limit(300);
-  if (tier !== "all") query = query.eq("tier", tier);
-  const { data } = await query;
-  return (data || []) as Company[];
-}
-
 export default async function EmpresasPage({
   searchParams,
 }: {
-  searchParams: { industry?: string; tier?: string };
+  searchParams: Promise<{
+    industry?: string;
+    tier?: string;
+    search?: string;
+    minScore?: string;
+    onlyPhone?: string;
+    verdict?: string;
+    limit?: string;
+  }>;
 }) {
-  const industry = searchParams.industry || "coffee";
-  const tier = searchParams.tier || "high";
-  const companies = await getCompanies(industry, tier);
+  const sp = await searchParams;
+  const industry = sp.industry || "coffee";
+  const tier = sp.tier || "high";
+  const filters = {
+    search: sp.search,
+    minScore: sp.minScore ? parseInt(sp.minScore, 10) : undefined,
+    onlyPhone: sp.onlyPhone === "1",
+    verdict: sp.verdict,
+  };
+  const limit = sp.limit ? parseInt(sp.limit, 10) : 60;
+
+  const { companies, total } = await getCompaniesByTier(industry, tier, filters, limit);
+
+  const qs = (extra: Record<string, string | undefined>) => {
+    const params = new URLSearchParams();
+    params.set("industry", industry);
+    params.set("tier", tier);
+    if (filters.search) params.set("search", filters.search);
+    if (filters.minScore !== undefined) params.set("minScore", String(filters.minScore));
+    if (filters.onlyPhone) params.set("onlyPhone", "1");
+    if (filters.verdict) params.set("verdict", filters.verdict);
+    for (const [k, v] of Object.entries(extra)) {
+      if (v === undefined) params.delete(k);
+      else params.set(k, v);
+    }
+    return `?${params.toString()}`;
+  };
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-lg font-semibold">Puntuación</h1>
-        <Link href={`/trabajar?industry=${industry}`} className="text-xs text-sky-800">
-          Ir a Trabajar
+        <h1 className="text-lg font-semibold text-ink">Puntuación</h1>
+        <Link href={`/trabajar?industry=${industry}`} className="text-xs text-slate underline">
+          ← Ir a Trabajar
         </Link>
       </div>
 
-      <div className="flex gap-2 mb-6 flex-wrap">
+      <div className="flex gap-2 mb-5 flex-wrap">
         {TIERS.map(([key, label]) => (
           <Link
             key={key}
-            href={`/empresas?industry=${industry}&tier=${key}`}
+            href={qs({ tier: key, limit: undefined })}
             className={`text-xs uppercase tracking-wide px-3 py-1.5 border rounded ${
-              tier === key
-                ? "bg-neutral-900 text-white border-neutral-900"
-                : "border-neutral-300 text-neutral-600"
+              tier === key ? "bg-ink text-white border-ink" : "border-line text-ink-soft bg-white"
             }`}
           >
             {label}
@@ -60,49 +79,78 @@ export default async function EmpresasPage({
         ))}
       </div>
 
+      <FilterBar
+        industry={industry}
+        tier={tier}
+        values={{
+          search: sp.search,
+          minScore: sp.minScore,
+          onlyPhone: sp.onlyPhone,
+          verdict: sp.verdict,
+        }}
+      />
+
+      <p className="text-xs text-ink-soft mb-3">
+        Mostrando {companies.length} de {total}
+      </p>
+
       {companies.length === 0 && (
-        <p className="text-neutral-400 text-sm py-10">Nada en este nivel todavía.</p>
+        <p className="text-ink-soft text-sm py-10">Nada en este nivel todavía.</p>
       )}
 
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-[10px] uppercase tracking-wide text-neutral-400 border-b border-neutral-900">
-            <th className="pb-2 pr-3">Empresa</th>
-            <th className="pb-2 pr-3">Teléfono</th>
-            <th className="pb-2 pr-3">Score</th>
-            <th className="pb-2 pr-3">Estado comercial</th>
-            <th className="pb-2">Por qué</th>
-          </tr>
-        </thead>
-        <tbody>
-          {companies.map((c) => (
-            <tr key={c.id} className="border-b border-neutral-200 align-top">
-              <td className="py-2 pr-3">
-                <div className="font-medium">{c.name}</div>
-                <div className="text-neutral-400 text-xs">
-                  {c.city}{" "}
-                  {c.website && (
-                    <a href={c.website} target="_blank" rel="noopener" className="text-sky-800">
-                      web
-                    </a>
-                  )}
-                </div>
-              </td>
-              <td className="py-2 pr-3">
-                {c.phone ? <a href={`tel:${c.phone}`} className="text-sky-800">{c.phone}</a> : "—"}
-              </td>
-              <td className="py-2 pr-3">
-                <b>{c.score}</b>
-                <div className="text-[10px] uppercase text-neutral-400">{c.tier}</div>
-              </td>
-              <td className="py-2 pr-3 text-xs">{c.commercial_status}</td>
-              <td className="py-2 text-xs text-neutral-600">
-                {c.signals?.motivos || "—"}
-              </td>
+      {companies.length > 0 && (
+        <table className="w-full text-sm bg-white">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wide text-ink-soft border-b border-ink">
+              <th className="pb-2 pr-3">Empresa</th>
+              <th className="pb-2 pr-3">Teléfono</th>
+              <th className="pb-2 pr-3">Score</th>
+              <th className="pb-2 pr-3">Estado comercial</th>
+              <th className="pb-2">Por qué</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {companies.map((c) => (
+              <tr key={c.id} className="border-b border-line align-top">
+                <td className="py-2 pr-3">
+                  <div className="font-medium text-ink">{c.name}</div>
+                  <div className="text-ink-soft text-xs">
+                    {c.city}{" "}
+                    {c.website && (
+                      <a href={c.website} target="_blank" rel="noopener" className="text-slate underline">
+                        web
+                      </a>
+                    )}
+                  </div>
+                </td>
+                <td className="py-2 pr-3">
+                  {c.phone ? (
+                    <a href={`tel:${c.phone}`} className="text-slate underline">
+                      {c.phone}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="py-2 pr-3">
+                  <b className="text-ink">{c.score}</b>
+                  <div className="text-[10px] uppercase text-ink-soft">{c.tier}</div>
+                </td>
+                <td className="py-2 pr-3 text-xs text-ink">{c.commercial_status}</td>
+                <td className="py-2 text-xs text-ink-soft">{c.signals?.motivos || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {total > companies.length && (
+        <div className="mt-4">
+          <Link href={qs({ limit: String(limit + 60) })} className="text-sm text-slate underline">
+            Cargar más ({total - companies.length} restantes)
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

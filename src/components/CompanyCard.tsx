@@ -2,9 +2,122 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CHANNELS } from "@/lib/pipeline";
-import { COMMERCIAL_STATES } from "@/lib/pipeline";
+import { CHANNELS, COMMERCIAL_STATES } from "@/lib/pipeline";
 import type { Company, Activity } from "@/lib/types";
+
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+  return data;
+}
+
+function TierBadge({ tier }: { tier: string }) {
+  const map: Record<string, string> = {
+    high: "badge-ink",
+    medium: "badge-slate",
+    review: "badge-platinum",
+    low: "badge-muted",
+    irrelevant: "badge-muted",
+    unscored: "badge-muted",
+  };
+  return <span className={`badge ${map[tier] || "badge-muted"}`}>{tier}</span>;
+}
+
+function VerdictBadge({ verdict }: { verdict: string | null }) {
+  if (!verdict) return null;
+  const map: Record<string, { cls: string; label: string }> = {
+    si: { cls: "badge-ink", label: "sí" },
+    quizas: { cls: "badge-platinum", label: "dudosa" },
+    no: { cls: "badge-danger", label: "no" },
+  };
+  const v = map[verdict];
+  if (!v) return null;
+  return <span className={`badge ${v.cls}`}>{v.label}</span>;
+}
+
+function ActivityRow({ activity, onChanged }: { activity: Activity; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(activity.note || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function save() {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch(`/api/activities/${activity.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note, channel: activity.channel }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "No se pudo guardar.");
+      }
+      setEditing(false);
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  async function remove() {
+    if (!confirm("¿Borrar este registro?")) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch(`/api/activities/${activity.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("No se pudo borrar.");
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="group flex items-start justify-between gap-2 py-0.5">
+      {editing ? (
+        <div className="flex gap-1 flex-1">
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="text-xs border border-line rounded px-1.5 py-0.5 flex-1"
+          />
+          <button onClick={save} disabled={busy} className="text-xs underline">
+            Guardar
+          </button>
+          <button onClick={() => setEditing(false)} className="text-xs text-ink-soft">
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <>
+          <div>
+            <span className="font-medium text-ink">{activity.channel}</span>
+            {activity.note ? ` — ${activity.note}` : ""}{" "}
+            <span className="text-ink-soft">{activity.created_at.slice(0, 10)}</span>
+          </div>
+          <div className="opacity-0 group-hover:opacity-100 flex gap-2 shrink-0">
+            <button onClick={() => setEditing(true)} className="text-xs underline">
+              editar
+            </button>
+            <button onClick={remove} className="text-xs text-danger underline">
+              borrar
+            </button>
+          </div>
+        </>
+      )}
+      {err && <span className="text-xs text-danger">{err}</span>}
+    </div>
+  );
+}
 
 export default function CompanyCard({
   company,
@@ -16,11 +129,14 @@ export default function CompanyCard({
   due?: boolean;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const [channel, setChannel] = useState("llamada");
   const [note, setNote] = useState("");
   const [state, setState] = useState(company.commercial_status);
   const [nextAction, setNextAction] = useState(company.next_action_at || "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [localActivities, setLocalActivities] = useState(activities);
 
   function refresh() {
     startTransition(() => router.refresh());
@@ -28,85 +144,95 @@ export default function CompanyCard({
 
   async function registrar(e: React.FormEvent) {
     e.preventDefault();
-    await fetch(`/api/companies/${company.id}/activity`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channel, note }),
-    });
-    setNote("");
-    refresh();
+    setError("");
+    setBusy(true);
+    const optimistic: Activity = {
+      id: -Date.now(),
+      company_id: company.id,
+      channel,
+      outcome: null,
+      note,
+      created_at: new Date().toISOString(),
+    };
+    setLocalActivities((prev) => [optimistic, ...prev]);
+    try {
+      await postJson(`/api/companies/${company.id}/activity`, { channel, note });
+      setNote("");
+      refresh();
+    } catch (e) {
+      setError((e as Error).message);
+      setLocalActivities((prev) => prev.filter((a) => a.id !== optimistic.id));
+    }
+    setBusy(false);
   }
 
   async function cambiarEstado(e: React.FormEvent) {
     e.preventDefault();
-    await fetch(`/api/companies/${company.id}/state`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state, next_action_at: nextAction || null }),
-    });
-    refresh();
+    setError("");
+    setBusy(true);
+    try {
+      await postJson(`/api/companies/${company.id}/state`, {
+        state,
+        next_action_at: nextAction || null,
+      });
+      refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
   }
 
   async function veredicto(v: "si" | "no" | "quizas") {
-    await fetch(`/api/companies/${company.id}/verdict`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verdict: v }),
-    });
-    refresh();
+    setError("");
+    setBusy(true);
+    try {
+      await postJson(`/api/companies/${company.id}/verdict`, { verdict: v });
+      refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
   }
 
   const signals = company.signals || {};
   const reviewNote = signals.review_note;
-  const badgeColor =
-    company.verdict === "si"
-      ? "bg-emerald-800"
-      : company.verdict === "no"
-      ? "bg-red-800"
-      : company.verdict === "quizas"
-      ? "bg-amber-700"
-      : "";
 
   return (
     <div
-      className={`border rounded p-4 mb-3 ${
-        due ? "border-red-800 border-l-4" : "border-neutral-300"
+      className={`border rounded p-4 mb-3 bg-white ${
+        due ? "border-danger border-l-4" : "border-line"
       }`}
     >
-      <div className="flex items-center gap-2">
-        <h3 className="font-semibold">{company.name}</h3>
-        {company.verdict && (
-          <span className={`text-[10px] uppercase tracking-wide text-white px-2 py-0.5 rounded ${badgeColor}`}>
-            {company.verdict}
-          </span>
-        )}
+      <div className="flex items-center gap-2 flex-wrap">
+        <h3 className="font-semibold text-ink">{company.name}</h3>
+        <TierBadge tier={company.tier} />
+        <VerdictBadge verdict={company.verdict} />
       </div>
-      <div className="text-xs text-neutral-500 mt-1 flex gap-3 flex-wrap">
+      <div className="text-xs text-ink-soft mt-1 flex gap-3 flex-wrap">
         <span>score {company.score}</span>
-        <span>{company.tier}</span>
         {company.city && <span>{company.city}</span>}
         {company.phone && (
-          <a href={`tel:${company.phone}`} className="text-sky-800">
+          <a href={`tel:${company.phone}`} className="text-slate underline">
             {company.phone}
           </a>
         )}
         {company.website && (
-          <a href={company.website} target="_blank" rel="noopener" className="text-sky-800">
+          <a href={company.website} target="_blank" rel="noopener" className="text-slate underline">
             web
           </a>
         )}
         {signals.instagram && (
-          <a href={signals.instagram} target="_blank" rel="noopener" className="text-sky-800">
+          <a href={signals.instagram} target="_blank" rel="noopener" className="text-slate underline">
             instagram
           </a>
         )}
         {company.next_action_at && (
-          <span className="font-semibold">rehacer el {company.next_action_at}</span>
+          <span className="font-semibold text-ink">rehacer el {company.next_action_at}</span>
         )}
       </div>
 
       {reviewNote && (
-        <div className="text-xs text-amber-800 border-l-2 border-amber-700 pl-2 mt-2">
+        <div className="text-xs text-ink border-l-2 border-line pl-2 mt-2 bg-platinum/40 py-1">
           ! {reviewNote}
         </div>
       )}
@@ -116,7 +242,7 @@ export default function CompanyCard({
           <select
             value={channel}
             onChange={(e) => setChannel(e.target.value)}
-            className="text-xs border border-neutral-300 rounded px-2 py-1"
+            className="text-xs border border-line rounded px-2 py-1"
           >
             {CHANNELS.map(([k, v]) => (
               <option key={k} value={k}>
@@ -129,9 +255,13 @@ export default function CompanyCard({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="qué pasó"
-            className="text-xs border border-neutral-300 rounded px-2 py-1 w-40"
+            className="text-xs border border-line rounded px-2 py-1 w-40"
           />
-          <button type="submit" className="text-xs border border-neutral-900 rounded px-2 py-1">
+          <button
+            type="submit"
+            disabled={busy}
+            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40"
+          >
             Registrar
           </button>
         </form>
@@ -140,7 +270,7 @@ export default function CompanyCard({
           <select
             value={state}
             onChange={(e) => setState(e.target.value)}
-            className="text-xs border border-neutral-300 rounded px-2 py-1"
+            className="text-xs border border-line rounded px-2 py-1"
           >
             {COMMERCIAL_STATES.map(([k, v]) => (
               <option key={k} value={k}>
@@ -153,40 +283,56 @@ export default function CompanyCard({
               type="date"
               value={nextAction}
               onChange={(e) => setNextAction(e.target.value)}
-              className="text-xs border border-neutral-300 rounded px-2 py-1"
+              className="text-xs border border-line rounded px-2 py-1"
             />
           )}
-          <button type="submit" className="text-xs border border-neutral-900 rounded px-2 py-1">
+          <button
+            type="submit"
+            disabled={busy}
+            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40"
+          >
             Estado
           </button>
         </form>
 
         <div className="flex gap-1">
-          <button onClick={() => veredicto("si")} className="text-xs border rounded px-2 py-1">
+          <button
+            onClick={() => veredicto("si")}
+            disabled={busy}
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+          >
             Sí
           </button>
-          <button onClick={() => veredicto("quizas")} className="text-xs border rounded px-2 py-1">
+          <button
+            onClick={() => veredicto("quizas")}
+            disabled={busy}
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+          >
             Dudosa
           </button>
-          <button onClick={() => veredicto("no")} className="text-xs border rounded px-2 py-1">
+          <button
+            onClick={() => veredicto("no")}
+            disabled={busy}
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+          >
             No
           </button>
         </div>
       </div>
 
-      {activities.length > 0 && (
-        <div className="mt-3 border-l-2 border-neutral-200 pl-3 text-xs text-neutral-600 space-y-1">
-          {activities.slice(0, 4).map((a) => (
-            <div key={a.id}>
-              <span className="font-medium text-neutral-800">{a.channel}</span>
-              {a.note ? ` — ${a.note}` : ""}{" "}
-              <span className="text-neutral-400">{a.created_at.slice(0, 10)}</span>
-            </div>
-          ))}
+      {error && (
+        <div className="mt-2 text-xs text-danger border border-danger/30 bg-danger/5 rounded px-2 py-1">
+          {error}
         </div>
       )}
 
-      {pending && <div className="text-[10px] text-neutral-400 mt-1">actualizando…</div>}
+      {localActivities.length > 0 && (
+        <div className="mt-3 border-l-2 border-line pl-3 text-xs text-ink-soft space-y-0.5">
+          {localActivities.slice(0, 6).map((a) => (
+            <ActivityRow key={a.id} activity={a} onChanged={refresh} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

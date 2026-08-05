@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
+/*
+  Paleta: Orbit Black (#0E1117) + Platinum Mist (#D9DEE5), aportadas para
+  este proyecto. Todo lo demás se deriva de esas dos, salvo un rojo de
+  alarma para "descartado" / vencido — es la única excepción deliberada,
+  porque negativo/urgente necesita distinguirse en tipo, no solo en
+  intensidad. Se sustituye en cuanto lleguen los 4 colores que faltan.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #0e1117;
+  --ink-soft: #4b5563;
+  --paper: #f4f5f7;
+  --platinum: #d9dee5;
+  --line: #c3cad3;
+  --slate: #37485c;
+  --danger: #7a2333;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-paper: var(--paper);
+  --color-platinum: var(--platinum);
+  --color-line: var(--line);
+  --color-slate: var(--slate);
+  --color-danger: var(--danger);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Insignias: SIEMPRE fondo sólido + texto blanco o ink, nunca texto de
+   color sobre blanco — eso fue justo lo que resultaba ilegible. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 3px;
+  line-height: 1.6;
+}
+.badge-ink { background: var(--ink); color: #fff; }
+.badge-slate { background: var(--slate); color: #fff; }
+.badge-platinum { background: var(--platinum); color: var(--ink); }
+.badge-muted { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); }
+.badge-danger { background: var(--danger); color: #fff; }
+
+:focus-visible {
+  outline: 2px solid var(--slate);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }
