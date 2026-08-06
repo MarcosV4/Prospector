@@ -171,6 +171,26 @@ export async function getActivitiesForCompanies(
   return map;
 }
 
+// Una sola consulta para el email de N empresas, no N consultas — mismo
+// patrón que getActivitiesForCompanies.
+export async function getEmailsForCompanies(companyIds: number[]): Promise<Map<number, string[]>> {
+  const map = new Map<number, string[]>();
+  if (companyIds.length === 0) return map;
+
+  const supabase = supabaseAdmin();
+  const { data } = await supabase
+    .from("contacts")
+    .select("company_id, email")
+    .in("company_id", companyIds);
+
+  for (const row of data || []) {
+    const list = map.get(row.company_id) || [];
+    list.push(row.email);
+    map.set(row.company_id, list);
+  }
+  return map;
+}
+
 export async function getCompaniesByTier(
   industry: string,
   tier: string,

@@ -9,10 +9,12 @@ import type { Company, Activity } from "@/lib/types";
 export default function CompanyGrid({
   companies,
   activities,
+  emails,
   due,
 }: {
   companies: Company[];
   activities: Record<number, Activity[]>;
+  emails?: Record<number, string[]>;
   due?: boolean;
 }) {
   const router = useRouter();
@@ -103,7 +105,12 @@ export default function CompanyGrid({
               className="mt-4 self-start shrink-0 w-4 h-4"
             />
             <div className="flex-1 min-w-0 h-full">
-              <CompanyCard company={c} activities={activities[c.id] || []} due={due} />
+              <CompanyCard
+                company={c}
+                activities={activities[c.id] || []}
+                emails={emails?.[c.id]}
+                due={due}
+              />
             </div>
           </div>
         ))}

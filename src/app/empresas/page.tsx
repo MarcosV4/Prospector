@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCompaniesByTier } from "@/lib/queries";
+import { getCompaniesByTier, getEmailsForCompanies } from "@/lib/queries";
 import FilterBar from "@/components/FilterBar";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,7 @@ export default async function EmpresasPage({
   const limit = sp.limit ? parseInt(sp.limit, 10) : 60;
 
   const { companies, total } = await getCompaniesByTier(industry, tier, filters, limit);
+  const emailMap = await getEmailsForCompanies(companies.map((c) => c.id));
 
   const qs = (extra: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -129,6 +130,7 @@ export default async function EmpresasPage({
             <tr className="text-left text-[10px] uppercase tracking-wide text-ink-soft border-b border-ink">
               <th className="pb-2 pr-3">Empresa</th>
               <th className="pb-2 pr-3">Teléfono</th>
+              <th className="pb-2 pr-3">Email</th>
               <th className="pb-2 pr-3">Score</th>
               <th className="pb-2 pr-3">Estado comercial</th>
               <th className="pb-2">Por qué</th>
@@ -152,6 +154,15 @@ export default async function EmpresasPage({
                   {c.phone ? (
                     <a href={`tel:${c.phone}`} className="text-slate underline">
                       {c.phone}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="py-2 pr-3">
+                  {emailMap.get(c.id)?.length ? (
+                    <a href={`mailto:${emailMap.get(c.id)![0]}`} className="text-slate underline text-xs">
+                      {emailMap.get(c.id)![0]}
                     </a>
                   ) : (
                     "—"

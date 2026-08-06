@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPipelineCounts, getWorklist, getByState, getActivitiesForCompanies } from "@/lib/queries";
+import { getPipelineCounts, getWorklist, getByState, getActivitiesForCompanies, getEmailsForCompanies } from "@/lib/queries";
 import CompanyGrid from "@/components/CompanyGrid";
 import FilterBar from "@/components/FilterBar";
 import { STATE_LABELS } from "@/lib/pipeline";
@@ -90,6 +90,7 @@ export default async function TrabajarPage({
   if (state) {
     const { companies, total: stateTotal } = await getByState(industry, state, filters, limit);
     const activityMap = await getActivitiesForCompanies(companies.map((c) => c.id));
+    const emailMap = await getEmailsForCompanies(companies.map((c) => c.id));
     body = (
       <>
         <div className="text-xs uppercase tracking-wide text-ink font-semibold mt-6 mb-3">
@@ -98,7 +99,11 @@ export default async function TrabajarPage({
         {companies.length === 0 && (
           <p className="text-ink-soft text-sm py-10">Nada en este estado.</p>
         )}
-        <CompanyGrid companies={companies} activities={Object.fromEntries(activityMap)} />
+        <CompanyGrid
+          companies={companies}
+          activities={Object.fromEntries(activityMap)}
+          emails={Object.fromEntries(emailMap)}
+        />
         {stateTotal > companies.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
             Cargar más ({stateTotal - companies.length} restantes)
@@ -112,7 +117,12 @@ export default async function TrabajarPage({
       ...vencidos.map((c) => c.id),
       ...todas.map((c) => c.id),
     ]);
+    const emailMap = await getEmailsForCompanies([
+      ...vencidos.map((c) => c.id),
+      ...todas.map((c) => c.id),
+    ]);
     const activitiesObj = Object.fromEntries(activityMap);
+    const emailsObj = Object.fromEntries(emailMap);
     body = (
       <>
         {vencidos.length > 0 && (
@@ -120,13 +130,13 @@ export default async function TrabajarPage({
             <div className="text-xs uppercase tracking-wide text-danger font-semibold mt-6 mb-3">
               Seguimientos que tocan hoy
             </div>
-            <CompanyGrid companies={vencidos} activities={activitiesObj} due />
+            <CompanyGrid companies={vencidos} activities={activitiesObj} emails={emailsObj} due />
           </>
         )}
         <div className="text-xs uppercase tracking-wide text-ink font-semibold mt-6 mb-3">
           Todas — mostrando {todas.length} de {todasTotal}
         </div>
-        <CompanyGrid companies={todas} activities={activitiesObj} />
+        <CompanyGrid companies={todas} activities={activitiesObj} emails={emailsObj} />
         {todasTotal > todas.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
             Cargar más ({todasTotal - todas.length} restantes)

@@ -137,10 +137,12 @@ function ActivityRow({
 export default function CompanyCard({
   company,
   activities,
+  emails,
   due,
 }: {
   company: Company;
   activities: Activity[];
+  emails?: string[];
   due?: boolean;
 }) {
   const router = useRouter();
@@ -250,6 +252,12 @@ export default function CompanyCard({
         {company.phone && (
           <a href={`tel:${company.phone}`} className="text-slate underline">
             {company.phone}
+          </a>
+        )}
+        {emails && emails.length > 0 && (
+          <a href={`mailto:${emails[0]}`} className="text-slate underline">
+            {emails[0]}
+            {emails.length > 1 ? ` (+${emails.length - 1})` : ""}
           </a>
         )}
         {company.website && (
