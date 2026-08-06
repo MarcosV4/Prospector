@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { logStatusChange } from "@/lib/statusHistory";
 
 export const runtime = "nodejs";
 
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         .from("companies")
         .update({ commercial_status: "contactado" })
         .eq("id", companyId);
+      await logStatusChange(supabase, companyId, "pendiente", "contactado");
     }
   }
 

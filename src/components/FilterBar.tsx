@@ -9,8 +9,25 @@ export default function FilterBar({
   industry: string;
   state?: string;
   tier?: string;
-  values: { search?: string; minScore?: string; onlyPhone?: string; verdict?: string };
+  values: {
+    search?: string;
+    minScore?: string;
+    onlyPhone?: string;
+    verdict?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    hasEmail?: string;
+  };
 }) {
+  const hasAnyFilter =
+    values.search ||
+    values.minScore ||
+    values.onlyPhone ||
+    values.verdict ||
+    values.dateFrom ||
+    values.dateTo ||
+    values.hasEmail;
+
   return (
     <form
       method="GET"
@@ -63,6 +80,45 @@ export default function FilterBar({
         </select>
       </div>
 
+      <div>
+        <label className="block text-[10px] uppercase tracking-wide text-ink-soft mb-1">
+          Alta desde
+        </label>
+        <input
+          type="date"
+          name="dateFrom"
+          defaultValue={values.dateFrom || ""}
+          className="border border-line rounded px-2 py-1.5 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[10px] uppercase tracking-wide text-ink-soft mb-1">
+          Alta hasta
+        </label>
+        <input
+          type="date"
+          name="dateTo"
+          defaultValue={values.dateTo || ""}
+          className="border border-line rounded px-2 py-1.5 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[10px] uppercase tracking-wide text-ink-soft mb-1">
+          Email
+        </label>
+        <select
+          name="hasEmail"
+          defaultValue={values.hasEmail || ""}
+          className="border border-line rounded px-2 py-1.5 text-sm"
+        >
+          <option value="">Todas</option>
+          <option value="1">Con email</option>
+          <option value="0">Sin email</option>
+        </select>
+      </div>
+
       <label className="flex items-center gap-1.5 text-sm pb-1.5">
         <input
           type="checkbox"
@@ -75,11 +131,11 @@ export default function FilterBar({
 
       <button
         type="submit"
-        className="text-xs uppercase tracking-wide bg-ink text-white rounded px-3 py-1.5"
+        className="text-xs uppercase tracking-wide bg-ink text-white rounded px-3 py-1.5 hover:opacity-90 transition-opacity"
       >
         Filtrar
       </button>
-      {(values.search || values.minScore || values.onlyPhone || values.verdict) && (
+      {hasAnyFilter && (
         <a
           href={`?industry=${industry}${state ? `&state=${state}` : ""}${tier ? `&tier=${tier}` : ""}`}
           className="text-xs text-ink-soft underline self-center"

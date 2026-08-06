@@ -20,6 +20,9 @@ export default async function TrabajarPage({
     minScore?: string;
     onlyPhone?: string;
     verdict?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    hasEmail?: string;
     limit?: string;
   }>;
 }) {
@@ -31,6 +34,9 @@ export default async function TrabajarPage({
     minScore: sp.minScore ? parseInt(sp.minScore, 10) : undefined,
     onlyPhone: sp.onlyPhone === "1",
     verdict: sp.verdict,
+    dateFrom: sp.dateFrom,
+    dateTo: sp.dateTo,
+    hasEmail: sp.hasEmail === "" || sp.hasEmail === undefined ? undefined : sp.hasEmail === "1",
   };
   const limit = sp.limit ? parseInt(sp.limit, 10) : 40;
 
@@ -45,6 +51,9 @@ export default async function TrabajarPage({
     if (filters.minScore !== undefined) params.set("minScore", String(filters.minScore));
     if (filters.onlyPhone) params.set("onlyPhone", "1");
     if (filters.verdict) params.set("verdict", filters.verdict);
+    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
+    if (filters.dateTo) params.set("dateTo", filters.dateTo);
+    if (filters.hasEmail !== undefined) params.set("hasEmail", filters.hasEmail ? "1" : "0");
     for (const [k, v] of Object.entries(extra)) {
       if (v === undefined) params.delete(k);
       else params.set(k, v);
@@ -126,6 +135,9 @@ export default async function TrabajarPage({
           <Link href={`/empresas?industry=${industry}`} className="text-slate underline">
             Ver puntuación
           </Link>
+          <Link href={`/dashboard?industry=${industry}`} className="text-slate underline">
+            Dashboard
+          </Link>
         </div>
       </div>
 
@@ -161,6 +173,9 @@ export default async function TrabajarPage({
           minScore: sp.minScore,
           onlyPhone: sp.onlyPhone,
           verdict: sp.verdict,
+          dateFrom: sp.dateFrom,
+          dateTo: sp.dateTo,
+          hasEmail: sp.hasEmail,
         }}
       />
 

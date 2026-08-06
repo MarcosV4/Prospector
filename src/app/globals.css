@@ -1,20 +1,26 @@
 @import "tailwindcss";
 
 /*
-  Paleta: Orbit Black (#0E1117) + Platinum Mist (#D9DEE5), aportadas para
-  este proyecto. Todo lo demás se deriva de esas dos, salvo un rojo de
-  alarma para "descartado" / vencido — es la única excepción deliberada,
-  porque negativo/urgente necesita distinguirse en tipo, no solo en
-  intensidad. Se sustituye en cuanto lleguen los 4 colores que faltan.
+  Paleta: Nebula Indigo (#1B1D3A) + Champagne Glow (#E8D5B5), colores de
+  marca reales. El resto se deriva de esos dos por mezcla de color, salvo
+  el rojo de alarma para "descartado" / vencido — sigue siendo la única
+  excepción deliberada, porque negativo/urgente necesita distinguirse en
+  tipo, no solo en intensidad.
+
+  Derivación (por si hay que ajustar más adelante):
+  - ink-soft: Nebula Indigo aclarado ~22% hacia blanco (texto secundario)
+  - paper:    Champagne Glow aclarado ~85% hacia blanco (fondo de página)
+  - line:     mezcla 15% Nebula Indigo / 85% Champagne Glow (bordes cálidos)
+  - slate:    Nebula Indigo aclarado ~25% hacia blanco (enlaces, acentos)
 */
 :root {
-  --ink: #0e1117;
-  --ink-soft: #4b5563;
-  --paper: #f4f5f7;
-  --platinum: #d9dee5;
-  --line: #c3cad3;
-  --slate: #37485c;
-  --danger: #7a2333;
+  --ink: #1b1d3a;
+  --ink-soft: #4d4f65;
+  --paper: #fcf9f4;
+  --platinum: #e8d5b5;
+  --line: #c9b9a3;
+  --slate: #54566b;
+  --danger: #8c2f3d;
 }
 
 @theme inline {

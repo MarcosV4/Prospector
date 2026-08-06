@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { logStatusChange } from "@/lib/statusHistory";
 
 export const runtime = "nodejs";
 
@@ -19,11 +20,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // "No" descarta, pero solo si nadie había avanzado ya el estado a mano.
   if (verdict === "no") {
-    await supabase
+    const { data: updated } = await supabase
       .from("companies")
       .update({ commercial_status: "descartado" })
       .eq("id", companyId)
-      .eq("commercial_status", "pendiente");
+      .eq("commercial_status", "pendiente")
+      .select("id")
+      .maybeSingle();
+    if (updated) {
+      await logStatusChange(supabase, companyId, "pendiente", "descartado");
+    }
   }
 
   return NextResponse.json({ ok: true });

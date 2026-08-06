@@ -119,7 +119,7 @@ function ActivityRow({
             {activity.note ? ` — ${activity.note}` : ""}{" "}
             <span className="text-ink-soft">{activity.created_at.slice(0, 10)}</span>
           </div>
-          <div className="opacity-0 group-hover:opacity-100 flex gap-2 shrink-0">
+          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-2 shrink-0">
             <button onClick={() => setEditing(true)} className="text-xs underline">
               editar
             </button>
@@ -234,7 +234,7 @@ export default function CompanyCard({
 
   return (
     <div
-      className={`border rounded p-4 mb-3 bg-white ${
+      className={`border rounded-xl p-4 mb-3 bg-white shadow-sm ${
         due ? "border-danger border-l-4" : "border-line"
       }`}
     >
@@ -295,7 +295,7 @@ export default function CompanyCard({
           <button
             type="submit"
             disabled={busy}
-            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40"
+            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
           >
             Registrar
           </button>
@@ -324,7 +324,7 @@ export default function CompanyCard({
           <button
             type="submit"
             disabled={busy}
-            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40"
+            className="text-xs border border-ink rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
           >
             Estado
           </button>
@@ -334,21 +334,21 @@ export default function CompanyCard({
           <button
             onClick={() => veredicto("si")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
           >
             Sí
           </button>
           <button
             onClick={() => veredicto("quizas")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
           >
             Dudosa
           </button>
           <button
             onClick={() => veredicto("no")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40"
+            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
           >
             No
           </button>

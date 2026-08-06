@@ -1,12 +1,16 @@
 import { supabaseAdmin } from "./supabaseAdmin";
 import { COMMERCIAL_STATES } from "./pipeline";
 import type { Company, Activity } from "./types";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface Filters {
   search?: string;
   minScore?: number;
   onlyPhone?: boolean;
   verdict?: string; // 'si' | 'no' | 'quizas' | 'sin' | undefined (todas)
+  dateFrom?: string; // ISO date (yyyy-mm-dd), sobre created_at
+  dateTo?: string;   // ISO date (yyyy-mm-dd), sobre created_at
+  hasEmail?: boolean; // true = con email encontrado, false = sin email
 }
 
 // El tipo genérico exacto de PostgrestFilterBuilder cambia entre versiones
@@ -14,7 +18,7 @@ export interface Filters {
 // ya están tipados en el punto de uso); any acotado a esta función es más
 // mantenible que perseguir esa firma.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyFilters(query: any, f: Filters) {
+async function applyFilters(supabase: SupabaseClient, query: any, f: Filters) {
   if (f.search) {
     // busca en nombre o ciudad, no distingue mayúsculas
     query = query.or(`name.ilike.%${f.search}%,city.ilike.%${f.search}%`);
@@ -23,6 +27,24 @@ function applyFilters(query: any, f: Filters) {
   if (f.onlyPhone) query = query.not("phone", "is", null);
   if (f.verdict === "sin") query = query.is("verdict", null);
   else if (f.verdict) query = query.eq("verdict", f.verdict);
+  if (f.dateFrom) query = query.gte("created_at", f.dateFrom);
+  if (f.dateTo) query = query.lte("created_at", `${f.dateTo}T23:59:59`);
+
+  if (f.hasEmail !== undefined) {
+    // 'contacts' no tiene columna 'industry', así que se resuelve aparte: se
+    // saca la lista de company_id con al menos un contacto y se usa como
+    // filtro .in/.not.in sobre companies. A la escala actual (cientos/miles)
+    // esto es una consulta barata; si crece mucho más, mejor una vista SQL.
+    const { data: contactRows } = await supabase.from("contacts").select("company_id");
+    const idsWithEmail = [...new Set((contactRows || []).map((c) => c.company_id as number))];
+    if (f.hasEmail) {
+      query = query.in("id", idsWithEmail.length ? idsWithEmail : [-1]);
+    } else {
+      query = idsWithEmail.length
+        ? query.not("id", "in", `(${idsWithEmail.join(",")})`)
+        : query;
+    }
+  }
   return query;
 }
 
@@ -65,7 +87,7 @@ export async function getWorklist(industry: string, filters: Filters, sinEmpezar
     .lte("next_action_at", today)
     .order("next_action_at", { ascending: true })
     .limit(100);
-  vencidosQ = applyFilters(vencidosQ, filters);
+  vencidosQ = await applyFilters(supabase, vencidosQ, filters);
   const { data: vencidos } = await vencidosQ;
 
   let sinEmpezarQ = supabase
@@ -77,7 +99,7 @@ export async function getWorklist(industry: string, filters: Filters, sinEmpezar
     .or("verdict.is.null,verdict.neq.no")
     .order("score", { ascending: false })
     .range(0, sinEmpezarLimit - 1);
-  sinEmpezarQ = applyFilters(sinEmpezarQ, filters);
+  sinEmpezarQ = await applyFilters(supabase, sinEmpezarQ, filters);
   const { data: sinEmpezar, count: sinEmpezarTotal } = await sinEmpezarQ;
 
   return {
@@ -101,7 +123,7 @@ export async function getByState(
     .eq("commercial_status", state)
     .order("score", { ascending: false })
     .range(0, limit - 1);
-  query = applyFilters(query, filters);
+  query = await applyFilters(supabase, query, filters);
   const { data, count } = await query;
   return { companies: (data || []) as Company[], total: count ?? 0 };
 }
@@ -156,7 +178,95 @@ export async function getCompaniesByTier(
     .order("score", { ascending: false })
     .range(0, limit - 1);
   if (tier !== "all") query = query.eq("tier", tier);
-  query = applyFilters(query, filters);
+  query = await applyFilters(supabase, query, filters);
   const { data, count } = await query;
   return { companies: (data || []) as Company[], total: count ?? 0 };
+}
+
+// --- Dashboard ---------------------------------------------------------
+
+export interface DashboardSummary {
+  total: number;
+  totalByTier: Record<string, number>;
+  totalByStatus: Record<string, number>;
+}
+
+export async function getDashboardSummary(industry: string): Promise<DashboardSummary> {
+  const supabase = supabaseAdmin();
+  const { data } = await supabase
+    .from("companies")
+    .select("tier, commercial_status")
+    .eq("industry", industry);
+
+  const totalByTier: Record<string, number> = {};
+  const totalByStatus: Record<string, number> = {};
+  for (const row of data || []) {
+    totalByTier[row.tier] = (totalByTier[row.tier] || 0) + 1;
+    totalByStatus[row.commercial_status] = (totalByStatus[row.commercial_status] || 0) + 1;
+  }
+  return { total: (data || []).length, totalByTier, totalByStatus };
+}
+
+export interface CityBreakdownRow {
+  city: string;
+  total: number;
+  byTier: Record<string, number>;
+}
+
+export async function getCityBreakdown(industry: string): Promise<CityBreakdownRow[]> {
+  const supabase = supabaseAdmin();
+  const { data } = await supabase
+    .from("companies")
+    .select("city, tier")
+    .eq("industry", industry);
+
+  const map = new Map<string, CityBreakdownRow>();
+  for (const row of data || []) {
+    const city = row.city || "Sin ciudad";
+    if (!map.has(city)) map.set(city, { city, total: 0, byTier: {} });
+    const entry = map.get(city)!;
+    entry.total += 1;
+    entry.byTier[row.tier] = (entry.byTier[row.tier] || 0) + 1;
+  }
+  return [...map.values()].sort((a, b) => b.total - a.total);
+}
+
+export interface EvolutionPoint {
+  date: string;
+  newCompanies: number;
+  statusChanges: number;
+}
+
+// Se apoya en company_status_history (ver migration_dashboard.sql). Antes de
+// esa tabla no había forma de saber CUÁNDO cambió de estado una empresa, solo
+// el estado actual — así que sin ella esto solo podría mostrar altas nuevas.
+export async function getEvolutionOverTime(industry: string, days = 30): Promise<EvolutionPoint[]> {
+  const supabase = supabaseAdmin();
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+  const sinceIso = since.toISOString();
+
+  const [{ data: companies }, { data: history }] = await Promise.all([
+    supabase
+      .from("companies")
+      .select("created_at")
+      .eq("industry", industry)
+      .gte("created_at", sinceIso),
+    supabase
+      .from("company_status_history")
+      .select("changed_at")
+      .eq("industry", industry)
+      .gte("changed_at", sinceIso),
+  ]);
+
+  const byDate = new Map<string, EvolutionPoint>();
+  const bump = (date: string, field: "newCompanies" | "statusChanges") => {
+    if (!byDate.has(date)) byDate.set(date, { date, newCompanies: 0, statusChanges: 0 });
+    byDate.get(date)![field] += 1;
+  };
+
+  for (const c of companies || []) bump((c.created_at as string).slice(0, 10), "newCompanies");
+  for (const h of history || []) bump((h.changed_at as string).slice(0, 10), "statusChanges");
+
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

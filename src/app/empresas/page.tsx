@@ -25,6 +25,9 @@ export default async function EmpresasPage({
     minScore?: string;
     onlyPhone?: string;
     verdict?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    hasEmail?: string;
     limit?: string;
   }>;
 }) {
@@ -36,6 +39,9 @@ export default async function EmpresasPage({
     minScore: sp.minScore ? parseInt(sp.minScore, 10) : undefined,
     onlyPhone: sp.onlyPhone === "1",
     verdict: sp.verdict,
+    dateFrom: sp.dateFrom,
+    dateTo: sp.dateTo,
+    hasEmail: sp.hasEmail === "" || sp.hasEmail === undefined ? undefined : sp.hasEmail === "1",
   };
   const limit = sp.limit ? parseInt(sp.limit, 10) : 60;
 
@@ -49,6 +55,9 @@ export default async function EmpresasPage({
     if (filters.minScore !== undefined) params.set("minScore", String(filters.minScore));
     if (filters.onlyPhone) params.set("onlyPhone", "1");
     if (filters.verdict) params.set("verdict", filters.verdict);
+    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
+    if (filters.dateTo) params.set("dateTo", filters.dateTo);
+    if (filters.hasEmail !== undefined) params.set("hasEmail", filters.hasEmail ? "1" : "0");
     for (const [k, v] of Object.entries(extra)) {
       if (v === undefined) params.delete(k);
       else params.set(k, v);
@@ -60,9 +69,14 @@ export default async function EmpresasPage({
     <div className="max-w-4xl mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-lg font-semibold text-ink">Puntuación</h1>
-        <Link href={`/trabajar?industry=${industry}`} className="text-xs text-slate underline">
-          ← Ir a Trabajar
-        </Link>
+        <div className="flex gap-3 text-xs">
+          <Link href={`/trabajar?industry=${industry}`} className="text-slate underline">
+            ← Ir a Trabajar
+          </Link>
+          <Link href={`/dashboard?industry=${industry}`} className="text-slate underline">
+            Dashboard
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-5 flex-wrap">
@@ -87,6 +101,9 @@ export default async function EmpresasPage({
           minScore: sp.minScore,
           onlyPhone: sp.onlyPhone,
           verdict: sp.verdict,
+          dateFrom: sp.dateFrom,
+          dateTo: sp.dateTo,
+          hasEmail: sp.hasEmail,
         }}
       />
 
