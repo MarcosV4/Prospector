@@ -94,15 +94,15 @@ export default function CompanyGrid({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
         {companies.map((c) => (
-          <div key={c.id} className="flex gap-2 items-start">
+          <div key={c.id} className="flex gap-2">
             <input
               type="checkbox"
               checked={selected.has(c.id)}
               onChange={() => toggle(c.id)}
               title="Seleccionar"
-              className="mt-4 shrink-0 w-4 h-4"
+              className="mt-4 self-start shrink-0 w-4 h-4"
             />
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 h-full">
               <CompanyCard company={c} activities={activities[c.id] || []} due={due} />
             </div>
           </div>

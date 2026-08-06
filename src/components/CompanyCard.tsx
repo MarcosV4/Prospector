@@ -235,7 +235,7 @@ export default function CompanyCard({
 
   return (
     <div
-      className={`border rounded-xl p-4 mb-3 bg-white shadow-sm ${
+      className={`border rounded-xl p-4 mb-3 bg-white shadow-sm h-full min-h-[190px] flex flex-col ${
         due ? "border-danger border-l-4" : "border-line"
       }`}
     >
@@ -383,16 +383,21 @@ export default function CompanyCard({
       )}
 
       {localActivities.length > 0 && (
-        <div className="mt-3 border-l-2 border-line pl-3 text-xs text-ink-soft space-y-0.5">
-          {localActivities.slice(0, 6).map((a) => (
-            <ActivityRow
-              key={a.id}
-              activity={a}
-              onUpdated={handleActivityUpdated}
-              onDeleted={handleActivityDeleted}
-            />
-          ))}
-        </div>
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-slate underline">
+            Ver historial ({localActivities.length})
+          </summary>
+          <div className="mt-1.5 border-l-2 border-line pl-3 text-ink-soft space-y-0.5">
+            {localActivities.slice(0, 6).map((a) => (
+              <ActivityRow
+                key={a.id}
+                activity={a}
+                onUpdated={handleActivityUpdated}
+                onDeleted={handleActivityDeleted}
+              />
+            ))}
+          </div>
+        </details>
       )}
     </div>
   );
