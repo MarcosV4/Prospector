@@ -272,6 +272,20 @@ export default function CompanyCard({
         </div>
       )}
 
+      {signals.motivos && (
+        <details className="mt-2 text-xs">
+          <summary className="cursor-pointer text-slate underline">Ver por qué (desglose de puntuación)</summary>
+          <ul className="mt-1.5 pl-3 border-l-2 border-line space-y-0.5 text-ink-soft">
+            {String(signals.motivos)
+              .split(" / ")
+              .filter(Boolean)
+              .map((reason, i) => (
+                <li key={i}>{reason}</li>
+              ))}
+          </ul>
+        </details>
+      )}
+
       <div className="flex flex-wrap gap-2 mt-3 items-center">
         <form onSubmit={registrar} className="flex gap-1 items-center">
           <select

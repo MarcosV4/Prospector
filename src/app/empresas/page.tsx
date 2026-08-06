@@ -66,19 +66,24 @@ export default async function EmpresasPage({
   };
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-lg font-semibold text-ink">Puntuación</h1>
+    <div className="max-w-[1600px] mx-auto py-8 px-6">
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold text-ink">Puntuación</h1>
+          <Link
+            href={`/dashboard?industry=${industry}`}
+            className="text-sm uppercase tracking-wide bg-ink text-white rounded px-4 py-2 hover:opacity-90 transition-opacity"
+          >
+            Dashboard
+          </Link>
+        </div>
         <div className="flex items-center gap-3 text-xs">
           <Link href={`/trabajar?industry=${industry}`} className="text-slate underline">
             ← Ir a Trabajar
           </Link>
-          <Link
-            href={`/dashboard?industry=${industry}`}
-            className="text-xs uppercase tracking-wide bg-ink text-white rounded px-3 py-1.5 hover:opacity-90 transition-opacity"
-          >
-            Dashboard
-          </Link>
+          <a href={`/api/export?industry=${industry}&tier=${tier}`} className="text-slate underline">
+            Exportar CSV
+          </a>
         </div>
       </div>
 

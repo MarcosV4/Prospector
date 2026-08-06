@@ -11,6 +11,7 @@ export interface Filters {
   dateFrom?: string; // ISO date (yyyy-mm-dd), sobre created_at
   dateTo?: string;   // ISO date (yyyy-mm-dd), sobre created_at
   hasEmail?: boolean; // true = con email encontrado, false = sin email
+  tier?: string; // restringe a un solo tier (ej. "review" para la cola de Revisar)
 }
 
 // El tipo genérico exacto de PostgrestFilterBuilder cambia entre versiones
@@ -84,11 +85,13 @@ export async function getWorklist(industry: string, filters: Filters, todasLimit
     .from("companies")
     .select("*")
     .eq("industry", industry)
-    .in("tier", ["high", "medium", "review", "low"])
     .eq("commercial_status", "seguimiento")
     .lte("next_action_at", today)
     .order("next_action_at", { ascending: true })
     .limit(100);
+  vencidosQ = filters.tier
+    ? vencidosQ.eq("tier", filters.tier)
+    : vencidosQ.in("tier", ["high", "medium", "review", "low"]);
   vencidosQ = await applyFilters(supabase, vencidosQ, filters);
   const { data: vencidos } = await vencidosQ;
   const vencidosIds = (vencidos || []).map((c) => c.id);
@@ -97,9 +100,11 @@ export async function getWorklist(industry: string, filters: Filters, todasLimit
     .from("companies")
     .select("*", { count: "exact" })
     .eq("industry", industry)
-    .in("tier", ["high", "medium", "review", "low"])
     .order("score", { ascending: false })
     .range(0, todasLimit - 1);
+  todasQ = filters.tier
+    ? todasQ.eq("tier", filters.tier)
+    : todasQ.in("tier", ["high", "medium", "review", "low"]);
   if (vencidosIds.length > 0) {
     todasQ = todasQ.not("id", "in", `(${vencidosIds.join(",")})`);
   }
@@ -127,6 +132,7 @@ export async function getByState(
     .eq("commercial_status", state)
     .order("score", { ascending: false })
     .range(0, limit - 1);
+  if (filters.tier) query = query.eq("tier", filters.tier);
   query = await applyFilters(supabase, query, filters);
   const { data, count } = await query;
   return { companies: (data || []) as Company[], total: count ?? 0 };

@@ -53,7 +53,7 @@ export default async function DashboardPage({
   }));
 
   return (
-    <div className="max-w-7xl mx-auto py-8 px-6">
+    <div className="max-w-[1600px] mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <h1 className="text-lg font-semibold text-ink">
           Dashboard — {INDUSTRY_LABELS[industry] || industry}

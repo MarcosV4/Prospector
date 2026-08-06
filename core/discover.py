@@ -113,8 +113,17 @@ def _country_city(place):
     return country, city
 
 
-def run(industry_key, cities, per_query=MAX_RESULTS_PER_QUERY, verbose=True):
-    """Search every {query x city} combination and store what comes back."""
+def run(industry_key, cities, per_query=MAX_RESULTS_PER_QUERY, verbose=True,
+        expected_country="ES"):
+    """Search every {query x city} combination and store what comes back.
+
+    expected_country: código de país (el 'shortText' que Google devuelve en
+    addressComponents, ej. "ES") al que se restringen los resultados. Google
+    Places a veces ignora el nombre de ciudad de la consulta y devuelve algo
+    de fuera de la región (visto en producción: una consulta para "Valencia"
+    trajo un resultado en Londres). Pon expected_country=None para desactivar
+    el filtro si en algún momento se busca fuera de España.
+    """
     key = os.environ.get("GOOGLE_PLACES_KEY")
     if not key:
         raise RuntimeError(
@@ -123,7 +132,7 @@ def run(industry_key, cities, per_query=MAX_RESULTS_PER_QUERY, verbose=True):
 
     cfg = industry.load(industry_key)
     conn = db.connect()
-    created = seen = 0
+    created = seen = discarded_region = 0
 
     for city in cities:
         for template in cfg["search_queries"]:
@@ -142,6 +151,13 @@ def run(industry_key, cities, per_query=MAX_RESULTS_PER_QUERY, verbose=True):
                 website = place.get("websiteUri")
                 domain = industry.normalize_domain(website)
                 country, detected_city = _country_city(place)
+
+                if expected_country and country and country != expected_country:
+                    # Google ignoró la restricción geográfica de la consulta.
+                    # Se descarta en vez de guardarlo con una ciudad falsa.
+                    discarded_region += 1
+                    continue
+
                 cid, is_new = db.upsert_company(conn, {
                     "name": place.get("displayName", {}).get("text", "").strip(),
                     "domain": domain,
@@ -165,6 +181,9 @@ def run(industry_key, cities, per_query=MAX_RESULTS_PER_QUERY, verbose=True):
 
     conn.close()
     print(f"\nDescubrimiento terminado: {seen} resultados, {created} empresas nuevas.")
+    if discarded_region:
+        print(f"  ({discarded_region} descartados por estar fuera de "
+              f"'{expected_country}' — Google ignoró la restricción de ciudad)")
     return created
 
 
