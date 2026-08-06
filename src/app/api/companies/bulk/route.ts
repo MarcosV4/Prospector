@@ -45,10 +45,16 @@ export async function POST(req: NextRequest) {
       updated++;
     }
   } else if (action === "verdict") {
-    if (!VALID_VERDICTS.has(value)) {
+    if (value !== null && !VALID_VERDICTS.has(value)) {
       return NextResponse.json({ error: "Veredicto inválido." }, { status: 400 });
     }
     for (const id of ids as number[]) {
+      const { data: before } = await supabase
+        .from("companies")
+        .select("verdict, commercial_status")
+        .eq("id", id)
+        .single();
+
       const { error } = await supabase.from("companies").update({ verdict: value }).eq("id", id);
       if (error) {
         errors.push(`#${id}: ${error.message}`);
@@ -64,6 +70,17 @@ export async function POST(req: NextRequest) {
           .maybeSingle();
         if (discarded) {
           await logStatusChange(supabase, id, "pendiente", "descartado");
+        }
+      } else if (before?.verdict === "no" && before?.commercial_status === "descartado") {
+        const { data: reverted } = await supabase
+          .from("companies")
+          .update({ commercial_status: "pendiente" })
+          .eq("id", id)
+          .eq("commercial_status", "descartado")
+          .select("id")
+          .maybeSingle();
+        if (reverted) {
+          await logStatusChange(supabase, id, "descartado", "pendiente");
         }
       }
       updated++;

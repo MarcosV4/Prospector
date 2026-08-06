@@ -220,8 +220,9 @@ export default function CompanyCard({
   async function veredicto(v: "si" | "no" | "quizas") {
     setError("");
     setBusy(true);
+    const next = company.verdict === v ? null : v; // tocar el activo lo desasigna
     try {
-      await postJson(`/api/companies/${company.id}/verdict`, { verdict: v });
+      await postJson(`/api/companies/${company.id}/verdict`, { verdict: next });
       refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -348,21 +349,27 @@ export default function CompanyCard({
           <button
             onClick={() => veredicto("si")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
+            className={`text-xs border rounded px-2 py-1 disabled:opacity-40 transition-colors ${
+              company.verdict === "si" ? "bg-ink text-white border-ink" : "border-line hover:bg-paper"
+            }`}
           >
             Sí
           </button>
           <button
             onClick={() => veredicto("quizas")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
+            className={`text-xs border rounded px-2 py-1 disabled:opacity-40 transition-colors ${
+              company.verdict === "quizas" ? "bg-ink text-white border-ink" : "border-line hover:bg-paper"
+            }`}
           >
             Dudosa
           </button>
           <button
             onClick={() => veredicto("no")}
             disabled={busy}
-            className="text-xs border border-line rounded px-2 py-1 disabled:opacity-40 hover:bg-paper transition-colors"
+            className={`text-xs border rounded px-2 py-1 disabled:opacity-40 transition-colors ${
+              company.verdict === "no" ? "bg-ink text-white border-ink" : "border-line hover:bg-paper"
+            }`}
           >
             No
           </button>

@@ -32,7 +32,7 @@ export default function CompanyGrid({
     setSelected(new Set());
   }
 
-  async function apply(action: "state" | "verdict", value: string) {
+  async function apply(action: "state" | "verdict", value: string | null) {
     if (selected.size === 0 || busy) return;
     setBusy(true);
     try {
@@ -82,6 +82,9 @@ export default function CompanyGrid({
           <button disabled={busy} onClick={() => apply("verdict", "no")} className="underline disabled:opacity-40">
             No
           </button>
+          <button disabled={busy} onClick={() => apply("verdict", null)} className="underline disabled:opacity-40 opacity-70">
+            Quitar veredicto
+          </button>
 
           <button onClick={clear} disabled={busy} className="ml-auto underline opacity-80 disabled:opacity-40">
             Cancelar selección
@@ -91,14 +94,17 @@ export default function CompanyGrid({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
         {companies.map((c) => (
-          <div key={c.id} className="relative">
-            <label
-              className="absolute top-3 left-3 z-10 bg-white rounded p-1 shadow-sm border border-line cursor-pointer"
+          <div key={c.id} className="flex gap-2 items-start">
+            <input
+              type="checkbox"
+              checked={selected.has(c.id)}
+              onChange={() => toggle(c.id)}
               title="Seleccionar"
-            >
-              <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-            </label>
-            <CompanyCard company={c} activities={activities[c.id] || []} due={due} />
+              className="mt-4 shrink-0 w-4 h-4"
+            />
+            <div className="flex-1 min-w-0">
+              <CompanyCard company={c} activities={activities[c.id] || []} due={due} />
+            </div>
           </div>
         ))}
       </div>
