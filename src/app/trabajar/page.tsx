@@ -73,9 +73,11 @@ export default async function TrabajarPage({
         {companies.length === 0 && (
           <p className="text-ink-soft text-sm py-10">Nada en este estado.</p>
         )}
-        {companies.map((c) => (
-          <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
-        ))}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {companies.map((c) => (
+            <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
+          ))}
+        </div>
         {stateTotal > companies.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
             Cargar más ({stateTotal - companies.length} restantes)
@@ -84,10 +86,10 @@ export default async function TrabajarPage({
       </>
     );
   } else {
-    const { vencidos, sinEmpezar, sinEmpezarTotal } = await getWorklist(industry, filters, limit);
+    const { vencidos, todas, todasTotal } = await getWorklist(industry, filters, limit);
     const activityMap = await getActivitiesForCompanies([
       ...vencidos.map((c) => c.id),
-      ...sinEmpezar.map((c) => c.id),
+      ...todas.map((c) => c.id),
     ]);
     body = (
       <>
@@ -96,25 +98,29 @@ export default async function TrabajarPage({
             <div className="text-xs uppercase tracking-wide text-danger font-semibold mt-6 mb-3">
               Seguimientos que tocan hoy
             </div>
-            {vencidos.map((c) => (
-              <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} due />
-            ))}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {vencidos.map((c) => (
+                <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} due />
+              ))}
+            </div>
           </>
         )}
         <div className="text-xs uppercase tracking-wide text-ink font-semibold mt-6 mb-3">
-          Sin empezar — mostrando {sinEmpezar.length} de {sinEmpezarTotal}
+          Todas — mostrando {todas.length} de {todasTotal}
         </div>
-        {sinEmpezar.map((c) => (
-          <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
-        ))}
-        {sinEmpezarTotal > sinEmpezar.length && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {todas.map((c) => (
+            <CompanyCard key={c.id} company={c} activities={activityMap.get(c.id) || []} />
+          ))}
+        </div>
+        {todasTotal > todas.length && (
           <Link href={qs({ limit: String(limit + 40) })} className="text-sm text-slate underline">
-            Cargar más ({sinEmpezarTotal - sinEmpezar.length} restantes)
+            Cargar más ({todasTotal - todas.length} restantes)
           </Link>
         )}
-        {vencidos.length === 0 && sinEmpezar.length === 0 && (
+        {vencidos.length === 0 && todas.length === 0 && (
           <p className="text-ink-soft text-sm py-10">
-            No hay nada pendiente con estos filtros. Prueba a quitarlos o carga un CSV nuevo.
+            No hay nada con estos filtros. Prueba a quitarlos o carga un CSV nuevo.
           </p>
         )}
       </>
@@ -122,10 +128,10 @@ export default async function TrabajarPage({
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-8 px-6">
+    <div className="max-w-6xl mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
         <h1 className="text-lg font-semibold text-ink">{INDUSTRY_LABELS[industry] || industry}</h1>
-        <div className="flex gap-3 text-xs">
+        <div className="flex items-center gap-3 text-xs">
           <Link href="/" className="text-ink-soft hover:text-ink">
             ← Cambiar herramienta
           </Link>
@@ -135,7 +141,10 @@ export default async function TrabajarPage({
           <Link href={`/empresas?industry=${industry}`} className="text-slate underline">
             Ver puntuación
           </Link>
-          <Link href={`/dashboard?industry=${industry}`} className="text-slate underline">
+          <Link
+            href={`/dashboard?industry=${industry}`}
+            className="text-xs uppercase tracking-wide bg-ink text-white rounded px-3 py-1.5 hover:opacity-90 transition-opacity"
+          >
             Dashboard
           </Link>
         </div>

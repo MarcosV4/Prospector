@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDashboardSummary, getCityBreakdown, getEvolutionOverTime } from "@/lib/queries";
+import { TierPie, StatusBar, CityBar, EvolutionLine } from "@/components/DashboardCharts";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -25,31 +26,6 @@ const STATE_LABELS: Record<string, string> = {
   descartado: "Descartado",
 };
 
-function Bar({
-  label,
-  value,
-  total,
-  colorClass,
-}: {
-  label: string;
-  value: number;
-  total: number;
-  colorClass: string;
-}) {
-  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <div className="w-24 text-ink-soft shrink-0">{label}</div>
-      <div className="flex-1 bg-paper border border-line rounded h-4 overflow-hidden">
-        <div className={`h-full ${colorClass}`} style={{ width: `${pct}%` }} />
-      </div>
-      <div className="w-20 text-right text-ink shrink-0">
-        {value} ({pct}%)
-      </div>
-    </div>
-  );
-}
-
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -65,13 +41,24 @@ export default async function DashboardPage({
     getEvolutionOverTime(industry, days),
   ]);
 
+  const tierData = Object.entries(TIER_LABELS).map(([key, label]) => ({
+    key,
+    label,
+    value: summary.totalByTier[key] || 0,
+  }));
+  const statusData = Object.entries(STATE_LABELS).map(([key, label]) => ({
+    key,
+    label,
+    value: summary.totalByStatus[key] || 0,
+  }));
+
   return (
-    <div className="max-w-4xl mx-auto py-8 px-6">
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
+    <div className="max-w-7xl mx-auto py-8 px-6">
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <h1 className="text-lg font-semibold text-ink">
           Dashboard — {INDUSTRY_LABELS[industry] || industry}
         </h1>
-        <div className="flex gap-3 text-xs">
+        <div className="flex items-center gap-3 text-xs">
           <Link href="/" className="text-ink-soft hover:text-ink">
             ← Cambiar herramienta
           </Link>
@@ -98,68 +85,65 @@ export default async function DashboardPage({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="border border-line rounded-xl p-4 bg-white">
-          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-3">Por nivel (tier)</h2>
-          <div className="space-y-1.5">
-            {Object.entries(TIER_LABELS).map(([key, label]) => (
-              <Bar
-                key={key}
-                label={label}
-                value={summary.totalByTier[key] || 0}
-                total={summary.total}
-                colorClass="bg-ink"
-              />
-            ))}
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <div className="border border-line rounded-xl p-4 bg-white shadow-sm">
+          <div className="text-xs uppercase tracking-wide text-ink-soft mb-1">Total en cartera</div>
+          <div className="text-4xl font-semibold text-ink">{summary.total}</div>
+          <div className="text-xs text-ink-soft mt-1">empresas con tier asignado</div>
         </div>
 
-        <div className="border border-line rounded-xl p-4 bg-white">
-          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-3">Por estado comercial</h2>
-          <div className="space-y-1.5">
-            {Object.entries(STATE_LABELS).map(([key, label]) => (
-              <Bar
-                key={key}
-                label={label}
-                value={summary.totalByStatus[key] || 0}
-                total={summary.total}
-                colorClass="bg-slate"
-              />
-            ))}
-          </div>
+        <div className="border border-line rounded-xl p-4 bg-white shadow-sm">
+          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-2">Por nivel (tier)</h2>
+          <TierPie data={tierData} />
+        </div>
+
+        <div className="border border-line rounded-xl p-4 bg-white shadow-sm">
+          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-2">Por estado comercial</h2>
+          <StatusBar data={statusData} />
         </div>
       </div>
 
-      <div className="border border-line rounded-xl p-4 bg-white mb-8">
-        <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-3">Por ciudad</h2>
-        {cities.length === 0 && <p className="text-ink-soft text-sm">Sin datos todavía.</p>}
-        {cities.length > 0 && (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[10px] uppercase tracking-wide text-ink-soft border-b border-line">
-                <th className="pb-2 pr-3">Ciudad</th>
-                <th className="pb-2 pr-3">Total</th>
-                <th className="pb-2">Alta / Media / Revisar / Baja</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cities.map((c) => (
-                <tr key={c.city} className="border-b border-line">
-                  <td className="py-2 pr-3 text-ink">{c.city}</td>
-                  <td className="py-2 pr-3 font-medium text-ink">{c.total}</td>
-                  <td className="py-2 text-ink-soft">
-                    {c.byTier.high || 0} / {c.byTier.medium || 0} / {c.byTier.review || 0} /{" "}
-                    {c.byTier.low || 0}
-                  </td>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div className="border border-line rounded-xl p-4 bg-white shadow-sm">
+          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-2">
+            Por ciudad — top 10
+          </h2>
+          <CityBar data={cities} />
+        </div>
+
+        <div className="border border-line rounded-xl p-4 bg-white shadow-sm overflow-auto max-h-[340px]">
+          <h2 className="text-xs uppercase tracking-wide text-ink-soft mb-2 sticky top-0 bg-white">
+            Todas las ciudades
+          </h2>
+          {cities.length === 0 && <p className="text-ink-soft text-sm">Sin datos todavía.</p>}
+          {cities.length > 0 && (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[10px] uppercase tracking-wide text-ink-soft border-b border-line">
+                  <th className="pb-2 pr-3">Ciudad</th>
+                  <th className="pb-2 pr-3">Total</th>
+                  <th className="pb-2">Alta / Media / Revisar / Baja</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              </thead>
+              <tbody>
+                {cities.map((c) => (
+                  <tr key={c.city} className="border-b border-line">
+                    <td className="py-2 pr-3 text-ink">{c.city}</td>
+                    <td className="py-2 pr-3 font-medium text-ink">{c.total}</td>
+                    <td className="py-2 text-ink-soft">
+                      {c.byTier.high || 0} / {c.byTier.medium || 0} / {c.byTier.review || 0} /{" "}
+                      {c.byTier.low || 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
 
-      <div className="border border-line rounded-xl p-4 bg-white">
-        <div className="flex items-center justify-between mb-3">
+      <div className="border border-line rounded-xl p-4 bg-white shadow-sm">
+        <div className="flex items-center justify-between mb-2">
           <h2 className="text-xs uppercase tracking-wide text-ink-soft">
             Evolución — últimos {days} días
           </h2>
@@ -177,27 +161,7 @@ export default async function DashboardPage({
             ))}
           </div>
         </div>
-        {evolution.length === 0 && <p className="text-ink-soft text-sm">Sin movimiento en este periodo.</p>}
-        {evolution.length > 0 && (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left uppercase tracking-wide text-ink-soft border-b border-line">
-                <th className="pb-2 pr-3">Fecha</th>
-                <th className="pb-2 pr-3">Empresas nuevas</th>
-                <th className="pb-2">Cambios de estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {evolution.map((e) => (
-                <tr key={e.date} className="border-b border-line">
-                  <td className="py-1.5 pr-3 text-ink">{e.date}</td>
-                  <td className="py-1.5 pr-3 text-ink-soft">{e.newCompanies}</td>
-                  <td className="py-1.5 text-ink-soft">{e.statusChanges}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <EvolutionLine data={evolution} />
       </div>
     </div>
   );

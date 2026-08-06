@@ -68,13 +68,15 @@ export async function getPipelineCounts(industry: string) {
 
 const PAGE_SIZE = 40;
 
-// Vencidos primero — son promesas ya hechas. Luego lo no trabajado, por
-// puntuación, priorizando lo que ya se marcó "sí" a mano.
+// Vencidos primero — son promesas ya hechas. Debajo, TODAS las empresas de
+// la industria (cualquier estado comercial, no solo "pendiente"), por
+// puntuación, excluyendo las que ya aparecieron arriba en vencidos para no
+// duplicar la tarjeta en la misma pantalla.
 //
-// "sinEmpezarLimit" es paginación real, no un tope oculto: se devuelve el
-// total además de la página actual para poder mostrar "mostrando X de Y"
-// en vez de un número que no cuadra con lo que se ve.
-export async function getWorklist(industry: string, filters: Filters, sinEmpezarLimit = PAGE_SIZE) {
+// "todasLimit" es paginación real, no un tope oculto: se devuelve el total
+// además de la página actual para poder mostrar "mostrando X de Y" en vez de
+// un número que no cuadra con lo que se ve.
+export async function getWorklist(industry: string, filters: Filters, todasLimit = PAGE_SIZE) {
   const supabase = supabaseAdmin();
   const today = new Date().toISOString().slice(0, 10);
 
@@ -89,23 +91,25 @@ export async function getWorklist(industry: string, filters: Filters, sinEmpezar
     .limit(100);
   vencidosQ = await applyFilters(supabase, vencidosQ, filters);
   const { data: vencidos } = await vencidosQ;
+  const vencidosIds = (vencidos || []).map((c) => c.id);
 
-  let sinEmpezarQ = supabase
+  let todasQ = supabase
     .from("companies")
     .select("*", { count: "exact" })
     .eq("industry", industry)
     .in("tier", ["high", "medium", "review", "low"])
-    .eq("commercial_status", "pendiente")
-    .or("verdict.is.null,verdict.neq.no")
     .order("score", { ascending: false })
-    .range(0, sinEmpezarLimit - 1);
-  sinEmpezarQ = await applyFilters(supabase, sinEmpezarQ, filters);
-  const { data: sinEmpezar, count: sinEmpezarTotal } = await sinEmpezarQ;
+    .range(0, todasLimit - 1);
+  if (vencidosIds.length > 0) {
+    todasQ = todasQ.not("id", "in", `(${vencidosIds.join(",")})`);
+  }
+  todasQ = await applyFilters(supabase, todasQ, filters);
+  const { data: todas, count: todasTotal } = await todasQ;
 
   return {
     vencidos: (vencidos || []) as Company[],
-    sinEmpezar: (sinEmpezar || []) as Company[],
-    sinEmpezarTotal: sinEmpezarTotal ?? 0,
+    todas: (todas || []) as Company[],
+    todasTotal: todasTotal ?? 0,
   };
 }
 
@@ -140,9 +144,6 @@ export async function getActivities(companyId: number) {
 }
 
 // Una sola consulta para el historial de N empresas, no N consultas.
-// Con 40 empresas en pantalla, esto es la diferencia entre 1 petición y 40
-// cada vez que se refresca la página — y la página se refresca en cada
-// clic de "Registrar" / "Estado" / veredicto.
 export async function getActivitiesForCompanies(
   companyIds: number[]
 ): Promise<Map<number, Activity[]>> {
@@ -237,9 +238,7 @@ export interface EvolutionPoint {
   statusChanges: number;
 }
 
-// Se apoya en company_status_history (ver migration_dashboard.sql). Antes de
-// esa tabla no había forma de saber CUÁNDO cambió de estado una empresa, solo
-// el estado actual — así que sin ella esto solo podría mostrar altas nuevas.
+// Se apoya en company_status_history (ver migration_dashboard.sql).
 export async function getEvolutionOverTime(industry: string, days = 30): Promise<EvolutionPoint[]> {
   const supabase = supabaseAdmin();
   const since = new Date();
