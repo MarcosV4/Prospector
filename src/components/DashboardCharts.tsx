@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -39,8 +40,30 @@ const tooltipStyle = {
   border: `1px solid ${LINE_COLOR}`,
 };
 
+// ResponsiveContainer de recharts a veces mide el ancho disponible ANTES de
+// que el layout final (grid/flex) haya terminado de acomodarse, y se queda
+// pegado en ese número — es lo que causaba que los 4 gráficos midieran
+// siempre lo mismo (422px) sin importar si estaban en una fila de 2 o de 3
+// columnas. Esperar a que el componente esté montado en el navegador (un
+// tick después del layout inicial) antes de renderizar el gráfico evita esa
+// medición prematura.
+function useChartReady() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return ready;
+}
+
+function ChartPlaceholder({ height }: { height: number }) {
+  return <div style={{ height }} className="animate-pulse bg-paper rounded" />;
+}
+
 export function TierPie({ data }: { data: { key: string; label: string; value: number }[] }) {
+  const ready = useChartReady();
   const filtered = data.filter((d) => d.value > 0);
+  if (!ready) return <ChartPlaceholder height={220} />;
   if (filtered.length === 0) return <p className="text-ink-soft text-sm">Sin datos todavía.</p>;
   return (
     <ResponsiveContainer width="100%" height={220}>
@@ -65,6 +88,8 @@ export function TierPie({ data }: { data: { key: string; label: string; value: n
 }
 
 export function StatusBar({ data }: { data: { key: string; label: string; value: number }[] }) {
+  const ready = useChartReady();
+  if (!ready) return <ChartPlaceholder height={220} />;
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
@@ -85,7 +110,9 @@ export function StatusBar({ data }: { data: { key: string; label: string; value:
 }
 
 export function CityBar({ data }: { data: { city: string; total: number }[] }) {
+  const ready = useChartReady();
   const top = data.slice(0, 10);
+  if (!ready) return <ChartPlaceholder height={280} />;
   if (top.length === 0) return <p className="text-ink-soft text-sm">Sin datos todavía.</p>;
   return (
     <ResponsiveContainer width="100%" height={280}>
@@ -113,6 +140,8 @@ export function EvolutionLine({
 }: {
   data: { date: string; newCompanies: number; statusChanges: number }[];
 }) {
+  const ready = useChartReady();
+  if (!ready) return <ChartPlaceholder height={280} />;
   if (data.length === 0) return <p className="text-ink-soft text-sm">Sin movimiento en este periodo.</p>;
   return (
     <ResponsiveContainer width="100%" height={280}>
