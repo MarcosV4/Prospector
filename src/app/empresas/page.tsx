@@ -66,7 +66,7 @@ export default async function EmpresasPage({
   };
 
   return (
-    <div className="max-w-[1600px] mx-auto py-8 px-6">
+    <div className="w-full max-w-[1600px] mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <h1 className="text-lg font-semibold text-ink">Puntuación</h1>

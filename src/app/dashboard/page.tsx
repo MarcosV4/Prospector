@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getDashboardSummary, getCityBreakdown, getEvolutionOverTime } from "@/lib/queries";
 import { TierPie, StatusBar, CityBar, EvolutionLine } from "@/components/DashboardCharts";
-import DashboardShell from "@/components/DashboardShell";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -54,8 +53,7 @@ export default async function DashboardPage({
   }));
 
   return (
-    <DashboardShell>
-    <div className="max-w-[1600px] mx-auto py-8 px-6">
+    <div className="w-full max-w-[1600px] mx-auto py-8 px-6">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <h1 className="text-lg font-semibold text-ink">
           Dashboard — {INDUSTRY_LABELS[industry] || industry}
@@ -166,6 +164,5 @@ export default async function DashboardPage({
         <EvolutionLine data={evolution} />
       </div>
     </div>
-    </DashboardShell>
   );
 }
